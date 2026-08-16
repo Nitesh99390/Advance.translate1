@@ -1,0 +1,21 @@
+{
+  "name": "Document Translation Verifier — Pro",
+  "short_name": "DTV Pro",
+  "description": "Verify Chrome translations chapter-by-chapter for EPUB, PDF, DOCX & TXT files. 100% local — no uploads.",
+  "id": "./",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b0f14",
+  "theme_color": "#0b0f14",
+  "categories": ["productivity", "utilities"],
+  "lang": "en",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icons/icon-maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Open Verifier", "url": "./index.html", "description": "Upload a document and verify its translation" }
+  ]
+}

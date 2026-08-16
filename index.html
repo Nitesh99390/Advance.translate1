@@ -1,0 +1,2158 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Document Translation Verifier — Pro</title>
+<meta name="description" content="Browser-based document translation verifier. Upload EPUB, PDF, DOCX or TXT, use Chrome's built-in translation, and verify every chapter translated before exporting to TXT, EPUB, Markdown or HTML. 100% local — no uploads.">
+<meta name="theme-color" content="#0b0f14">
+<meta property="og:title" content="Document Translation Verifier — Pro">
+<meta property="og:description" content="Verify Chrome translations chapter-by-chapter for EPUB, PDF, DOCX & TXT files. Pause/resume, live ETA, drag-and-drop arranging, find & replace, session backup, 4 export formats. All processing stays in your browser.">
+<meta property="og:type" content="website">
+
+<!-- ========== PWA ========== -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DTV Pro">
+<meta name="application-name" content="DTV Pro">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/epubjs/dist/epub.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.12.0/mammoth.browser.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg:#0b0f14;
+    --panel:#141a22;
+    --panel-2:#1a212b;
+    --border:#28303d;
+    --text:#e8ebf1;
+    --text-dim:#8b93a1;
+    --text-faint:#59616f;
+    --accent:#5b8def;
+    --accent-2:#7aa5ff;
+    --green:#3fb950;
+    --amber:#d29922;
+    --red:#e5534b;
+    --purple:#a371f7;
+    --viewer-bg:#f6f4ef;
+    --viewer-text:#1a1a1a;
+    --mono:'JetBrains Mono',monospace;
+    --sans:'Space Grotesk',sans-serif;
+    --radius:14px;
+    --shadow:0 8px 28px rgba(0,0,0,0.35);
+    --shadow-hover:0 14px 40px rgba(0,0,0,0.45);
+    --glow1:rgba(91,141,239,0.10);
+    --glow2:rgba(163,113,247,0.07);
+    --orb1:rgba(91,141,239,0.14);
+    --orb2:rgba(163,113,247,0.11);
+    --orb3:rgba(63,185,80,0.07);
+    --ease-out:cubic-bezier(.22,1,.36,1);
+  }
+  [data-theme="light"]{
+    --bg:#f2f4f8;
+    --panel:#ffffff;
+    --panel-2:#f4f6fa;
+    --border:#d9dee8;
+    --text:#1b2330;
+    --text-dim:#5a6474;
+    --text-faint:#8d97a8;
+    --accent:#3567d6;
+    --accent-2:#4a7de0;
+    --green:#1a7f37;
+    --amber:#9a6700;
+    --red:#cf222e;
+    --purple:#8250df;
+    --viewer-bg:#faf8f2;
+    --viewer-text:#1a1a1a;
+    --shadow:0 8px 24px rgba(30,40,60,0.12);
+    --shadow-hover:0 14px 36px rgba(30,40,60,0.18);
+    --glow1:rgba(53,103,214,0.07);
+    --glow2:rgba(130,80,223,0.05);
+    --orb1:rgba(53,103,214,0.10);
+    --orb2:rgba(130,80,223,0.08);
+    --orb3:rgba(26,127,55,0.06);
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(900px 420px at 80% -10%, var(--glow1), transparent 60%),
+      radial-gradient(700px 380px at 0% 10%, var(--glow2), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    min-height:100vh;
+    padding:0;
+    padding-top:env(safe-area-inset-top);
+    padding-bottom:env(safe-area-inset-bottom);
+    transition:background .4s ease, color .4s ease;
+    overflow-x:hidden;
+  }
+
+  /* ---------- ANIMATED BACKGROUND ORBS ---------- */
+  .bg-orbs{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;}
+  .bg-orbs span{
+    position:absolute;border-radius:50%;filter:blur(80px);
+    will-change:transform;opacity:.9;
+  }
+  .bg-orbs span:nth-child(1){
+    width:520px;height:520px;top:-180px;right:-120px;
+    background:var(--orb1);
+    animation:orbFloat1 22s ease-in-out infinite alternate;
+  }
+  .bg-orbs span:nth-child(2){
+    width:420px;height:420px;top:32%;left:-200px;
+    background:var(--orb2);
+    animation:orbFloat2 28s ease-in-out infinite alternate;
+  }
+  .bg-orbs span:nth-child(3){
+    width:380px;height:380px;bottom:-160px;right:8%;
+    background:var(--orb3);
+    animation:orbFloat3 26s ease-in-out infinite alternate;
+  }
+  @keyframes orbFloat1{from{transform:translate(0,0) scale(1);}to{transform:translate(-70px,60px) scale(1.12);}}
+  @keyframes orbFloat2{from{transform:translate(0,0) scale(1);}to{transform:translate(90px,-50px) scale(1.08);}}
+  @keyframes orbFloat3{from{transform:translate(0,0) scale(1);}to{transform:translate(-50px,-70px) scale(1.1);}}
+
+  .shell{max-width:720px;margin:0 auto;padding:24px 18px 64px;}
+
+  /* global scrollbars */
+  ::-webkit-scrollbar{width:8px;height:8px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:8px;}
+  ::-webkit-scrollbar-thumb:hover{background:var(--text-faint);}
+
+  /* entrance stagger for initial elements */
+  .fade-up{opacity:0;animation:fadeUp .7s var(--ease-out) forwards;}
+  .fade-up.d1{animation-delay:.08s;}
+  .fade-up.d2{animation-delay:.18s;}
+  .fade-up.d3{animation-delay:.3s;}
+  @keyframes fadeUp{
+    from{opacity:0;transform:translateY(18px);}
+    to{opacity:1;transform:translateY(0);}
+  }
+
+  /* ---------- HEADER ---------- */
+  .app-header{
+    padding:28px 0 24px;
+    border-bottom:1px solid var(--border);
+    margin-bottom:24px;
+    position:relative;
+  }
+  .brand-row{display:flex;align-items:center;gap:14px;margin-bottom:12px;}
+  .brand-mark{
+    width:46px;height:46px;flex-shrink:0;
+    border-radius:13px;
+    background:linear-gradient(135deg,var(--accent),var(--purple),var(--accent));
+    background-size:200% 200%;
+    animation:gradientShift 6s ease infinite, brandFloat 4.5s ease-in-out infinite;
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-weight:700;font-size:16px;color:#08122a;
+    box-shadow:0 6px 22px rgba(91,141,239,0.4);
+  }
+  @keyframes gradientShift{
+    0%,100%{background-position:0% 50%;}
+    50%{background-position:100% 50%;}
+  }
+  @keyframes brandFloat{
+    0%,100%{transform:translateY(0);}
+    50%{transform:translateY(-4px);}
+  }
+  .header-actions{margin-left:auto;display:flex;gap:6px;align-self:flex-start;}
+  .icon-btn{
+    width:34px;height:34px;background:var(--panel-2);border:1px solid var(--border);
+    border-radius:9px;color:var(--text-dim);font-size:15px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;padding:0;
+    transition:all .2s var(--ease-out);
+  }
+  .icon-btn:hover{border-color:var(--accent);color:var(--text);transform:translateY(-2px) rotate(15deg);box-shadow:0 4px 14px rgba(91,141,239,0.25);}
+  /* PWA install button */
+  .install-btn{
+    display:none;align-items:center;gap:6px;
+    height:34px;padding:0 12px;width:auto;
+    background:linear-gradient(135deg,var(--accent),var(--purple));
+    border:none;border-radius:9px;color:#08122a;
+    font-family:var(--mono);font-size:10.5px;font-weight:700;
+    letter-spacing:.6px;text-transform:uppercase;cursor:pointer;
+    box-shadow:0 4px 14px rgba(91,141,239,0.35);
+    transition:transform .2s var(--ease-out), box-shadow .25s;
+  }
+  [data-theme="light"] .install-btn{color:#fff;}
+  .install-btn.show{display:inline-flex;animation:fadeUp .4s var(--ease-out);}
+  .install-btn:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(91,141,239,0.5);}
+  /* offline indicator pill */
+  .net-pill{
+    display:none;align-items:center;gap:6px;
+    font-family:var(--mono);font-size:9.5px;font-weight:700;
+    letter-spacing:.8px;text-transform:uppercase;
+    padding:4px 11px;border-radius:20px;margin-top:10px;
+    background:rgba(210,153,34,0.1);border:1px solid rgba(210,153,34,0.35);color:var(--amber);
+  }
+  .net-pill.show{display:inline-flex;animation:fadeUp .35s var(--ease-out);}
+  .net-pill::before{
+    content:'';width:6px;height:6px;border-radius:50%;background:var(--amber);
+    box-shadow:0 0 6px var(--amber);animation:pulseGlow 1.4s ease-in-out infinite;
+  }
+  .app-header .tag{
+    font-family:var(--mono);
+    font-size:10.5px;
+    letter-spacing:2.4px;
+    text-transform:uppercase;
+    background:linear-gradient(90deg,var(--accent),var(--purple),var(--accent-2),var(--accent));
+    background-size:300% auto;
+    -webkit-background-clip:text;background-clip:text;
+    -webkit-text-fill-color:transparent;
+    animation:textShine 5s linear infinite;
+    margin-bottom:5px;
+    font-weight:600;
+  }
+  @keyframes textShine{to{background-position:300% center;}}
+  .app-header h1{
+    font-size:24px;font-weight:700;margin:0;letter-spacing:-0.4px;line-height:1.2;
+  }
+  .app-header p{
+    color:var(--text-dim);font-size:13px;line-height:1.7;margin:10px 0 0;max-width:560px;
+  }
+
+  /* ---------- PANELS ---------- */
+  .panel{
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent 45%), var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:20px;
+    margin-bottom:16px;
+    transition:border-color .3s ease, box-shadow .3s ease, transform .3s var(--ease-out);
+    animation:panelIn .5s var(--ease-out) both;
+    position:relative;
+  }
+  .panel:hover{
+    border-color:color-mix(in srgb, var(--accent) 40%, var(--border));
+    box-shadow:var(--shadow);
+  }
+  @supports not (color: color-mix(in srgb, red, blue)){
+    .panel:hover{border-color:var(--accent);}
+  }
+  @keyframes panelIn{
+    from{opacity:0;transform:translateY(16px) scale(.985);}
+    to{opacity:1;transform:translateY(0) scale(1);}
+  }
+  .panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:8px;}
+  .panel-label{
+    font-family:var(--mono);font-size:11px;font-weight:600;
+    letter-spacing:1px;text-transform:uppercase;color:var(--text-dim);
+    display:flex;align-items:center;gap:8px;
+  }
+  .panel-label::before{
+    content:'';width:5px;height:5px;border-radius:50%;
+    background:var(--accent);flex-shrink:0;
+    box-shadow:0 0 8px var(--accent);
+  }
+
+  .saved-pill{
+    font-family:var(--mono);font-size:9.5px;color:var(--green);
+    border:1px solid rgba(63,185,80,0.3);border-radius:20px;
+    padding:2px 9px;opacity:0;transform:translateX(-4px);
+    transition:opacity .4s ease, transform .4s var(--ease-out);
+    background:rgba(63,185,80,0.08);
+  }
+  .saved-pill.flash{opacity:1;transform:translateX(0);}
+
+  /* upload */
+  .drop{
+    border:1.5px dashed var(--border);
+    border-radius:12px;
+    padding:34px 16px;
+    text-align:center;cursor:pointer;
+    background:var(--panel-2);
+    transition:border-color .25s, background .25s, transform .25s var(--ease-out), box-shadow .25s;
+    display:block;position:relative;overflow:hidden;
+  }
+  .drop::before{
+    content:'';position:absolute;inset:0;
+    background:radial-gradient(400px 120px at 50% 0%, rgba(91,141,239,0.08), transparent 70%);
+    opacity:0;transition:opacity .3s;
+  }
+  .drop:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 8px 24px rgba(91,141,239,0.12);}
+  .drop:hover::before{opacity:1;}
+  .drop.dragover{
+    border-color:var(--accent);
+    box-shadow:0 0 0 4px rgba(91,141,239,0.14) inset, 0 8px 26px rgba(91,141,239,0.18);
+    transform:scale(1.012);
+  }
+  .drop input{display:none;}
+  .drop-icon{
+    font-size:26px;margin-bottom:10px;opacity:0.95;display:block;
+    animation:iconBob 3.5s ease-in-out infinite;
+  }
+  @keyframes iconBob{0%,100%{transform:translateY(0);}50%{transform:translateY(-5px);}}
+  .drop-label{font-size:14px;color:var(--text);font-weight:600;display:block;}
+  .drop-sub{font-size:11.5px;color:var(--text-faint);margin-top:6px;font-family:var(--mono);display:block;letter-spacing:.5px;}
+  #fileNameShow{
+    margin-top:12px;font-family:var(--mono);font-size:12px;color:var(--green);display:none;
+    align-items:center;gap:6px;word-break:break-all;
+    animation:fadeUp .4s var(--ease-out);
+  }
+
+  /* meta */
+  .meta-row{
+    display:flex;justify-content:space-between;font-size:12.5px;padding:9px 2px;
+    border-bottom:1px solid var(--border);gap:12px;
+    transition:background .2s;border-radius:4px;
+  }
+  .meta-row:hover{background:rgba(91,141,239,0.03);}
+  .meta-row:last-child{border-bottom:none;}
+  .meta-row .k{color:var(--text-dim);font-family:var(--mono);font-size:11.5px;flex-shrink:0;letter-spacing:.5px;}
+  .meta-row .v{font-weight:600;text-align:right;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+  /* target language selector */
+  .lang-field{margin-top:16px;}
+  .lang-field label{
+    display:block;font-family:var(--mono);font-size:11px;color:var(--text-dim);
+    margin-bottom:7px;text-transform:uppercase;letter-spacing:0.6px;
+  }
+  select, .num-input{
+    width:100%;background:var(--panel-2);
+    border:1px solid var(--border);border-radius:9px;
+    color:var(--text);font-family:var(--sans);font-size:13px;padding:10px 11px;
+    transition:border-color .2s, box-shadow .2s;
+  }
+  select:focus,.num-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(91,141,239,0.12);}
+  .lang-hint{font-size:11px;color:var(--text-faint);margin-top:7px;line-height:1.55;}
+
+  /* settings */
+  details.settings{
+    margin-top:16px;border:1px solid var(--border);border-radius:10px;
+    background:var(--panel-2);overflow:hidden;
+    transition:border-color .25s;
+  }
+  details.settings:hover{border-color:var(--accent);}
+  details.settings summary{
+    cursor:pointer;padding:11px 13px;
+    font-family:var(--mono);font-size:11px;letter-spacing:0.6px;
+    text-transform:uppercase;color:var(--text-dim);
+    list-style:none;display:flex;align-items:center;justify-content:space-between;
+    user-select:none;transition:color .2s;
+  }
+  details.settings summary:hover{color:var(--text);}
+  details.settings summary::-webkit-details-marker{display:none;}
+  details.settings summary::after{content:'+';font-size:15px;color:var(--text-faint);transition:transform .3s var(--ease-out);}
+  details.settings[open] summary::after{transform:rotate(45deg);color:var(--accent);}
+  .settings-grid{
+    padding:4px 13px 16px;display:grid;grid-template-columns:1fr 1fr;gap:14px;
+    animation:fadeUp .35s var(--ease-out);
+  }
+  @media(max-width:480px){.settings-grid{grid-template-columns:1fr;}}
+  .setting-field label{
+    display:block;font-family:var(--mono);font-size:10px;color:var(--text-dim);
+    margin-bottom:6px;text-transform:uppercase;letter-spacing:0.4px;
+  }
+  .setting-field .range-row{display:flex;align-items:center;gap:10px;}
+  input[type=range]{
+    flex:1;-webkit-appearance:none;appearance:none;height:4px;border-radius:3px;
+    background:var(--border);outline:none;cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:15px;height:15px;border-radius:50%;
+    background:var(--accent);cursor:pointer;border:2px solid var(--bg);
+    box-shadow:0 0 0 2px var(--accent);
+    transition:transform .15s, box-shadow .2s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2);box-shadow:0 0 0 2px var(--accent), 0 0 12px rgba(91,141,239,.5);}
+  .range-val{font-family:var(--mono);font-size:11px;color:var(--accent);min-width:44px;text-align:right;}
+  .range-pair{display:flex;gap:8px;align-items:center;}
+  .range-pair .num-input{padding:7px 8px;font-family:var(--mono);font-size:12px;}
+  .range-pair span{color:var(--text-faint);font-family:var(--mono);font-size:10px;}
+
+  /* progress */
+  .prog-track{
+    height:9px;background:var(--panel-2);border-radius:7px;overflow:hidden;
+    border:1px solid var(--border);position:relative;
+  }
+  .prog-fill{
+    height:100%;width:0%;
+    background:linear-gradient(90deg,var(--accent),var(--purple),var(--accent-2));
+    background-size:200% 100%;
+    animation:gradientShift 4s ease infinite;
+    transition:width .5s var(--ease-out);
+    position:relative;border-radius:7px;
+    box-shadow:0 0 10px rgba(91,141,239,0.4);
+  }
+  .prog-fill.animating::after{
+    content:'';position:absolute;inset:0;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,0.32),transparent);
+    animation:shimmer 1.5s infinite;
+  }
+  @keyframes shimmer{from{transform:translateX(-100%);}to{transform:translateX(100%);}}
+  .prog-label{
+    display:flex;justify-content:space-between;
+    font-family:var(--mono);font-size:11px;color:var(--text-dim);margin-top:9px;gap:8px;flex-wrap:wrap;
+  }
+  #etaText{color:var(--text-faint);}
+
+  /* stat chips */
+  .stat-chips{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap;}
+  .chip{
+    font-family:var(--mono);font-size:10px;font-weight:600;
+    padding:5px 10px;border-radius:20px;border:1px solid var(--border);
+    color:var(--text-dim);background:var(--panel-2);
+    display:inline-flex;align-items:center;gap:5px;
+    transition:transform .25s var(--ease-out), box-shadow .25s;
+  }
+  .chip:hover{transform:translateY(-2px);box-shadow:0 4px 10px rgba(0,0,0,.18);}
+  .chip b{font-weight:700;}
+  .chip-done{color:var(--green);border-color:rgba(63,185,80,0.3);}
+  .chip-issue{color:var(--red);border-color:rgba(229,83,75,0.3);}
+  .chip-skip{color:var(--amber);border-color:rgba(210,153,34,0.3);}
+  .chip-words{color:var(--purple);border-color:rgba(163,113,247,0.3);}
+  .chip.bump{transform:scale(1.14);}
+
+  /* chapter toolbar */
+  .chap-toolbar{display:flex;gap:8px;margin-top:16px;}
+  .chap-search{
+    flex:1;background:var(--panel-2);border:1px solid var(--border);border-radius:9px;
+    color:var(--text);font-family:var(--sans);font-size:12.5px;padding:9px 11px;min-width:0;
+    transition:border-color .2s, box-shadow .2s;
+  }
+  .chap-search:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(91,141,239,0.12);}
+  .filter-btns{display:flex;gap:4px;flex-shrink:0;}
+  .filter-btn{
+    background:var(--panel-2);border:1px solid var(--border);border-radius:9px;
+    color:var(--text-dim);font-family:var(--mono);font-size:10px;font-weight:600;
+    padding:0 11px;cursor:pointer;transition:all .2s var(--ease-out);
+    position:relative;overflow:hidden;
+  }
+  .filter-btn:hover{transform:translateY(-1px);border-color:var(--accent);}
+  .filter-btn.active{color:var(--accent);border-color:var(--accent);background:rgba(91,141,239,0.08);box-shadow:0 2px 10px rgba(91,141,239,0.15);}
+
+  /* chapter list — content-visibility keeps RAM/CPU low for huge books */
+  .chap-list{max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;margin-top:12px;padding-right:2px;}
+  .chap-item-wrap{
+    display:flex;flex-direction:column;
+    content-visibility:auto;
+    contain-intrinsic-size:auto 40px;
+  }
+  .chap-item-wrap.hidden{display:none;}
+  .chap-list::-webkit-scrollbar{width:5px;}
+  .chap-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+  .chap-item{
+    display:flex;align-items:center;gap:10px;
+    background:var(--panel-2);border:1px solid var(--border);border-radius:9px;
+    padding:9px 11px;font-size:12.5px;cursor:pointer;
+    transition:border-color .2s, background .2s, transform .2s var(--ease-out), box-shadow .2s;
+  }
+  .chap-item:hover{border-color:var(--accent);transform:translateX(3px);box-shadow:-3px 0 0 0 rgba(91,141,239,.35);}
+  .chap-item.active{
+    border-color:var(--accent);
+    box-shadow:0 0 0 3px rgba(91,141,239,0.14);
+    background:rgba(91,141,239,0.05);
+  }
+  .chap-idx{font-family:var(--mono);font-size:10.5px;color:var(--text-faint);min-width:24px;}
+  .chap-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);}
+  .chap-status{
+    font-family:var(--mono);font-size:9.5px;font-weight:600;
+    padding:3px 8px;border-radius:6px;text-transform:uppercase;letter-spacing:0.4px;
+    white-space:nowrap;border:1px solid transparent;transition:all .3s var(--ease-out);
+  }
+  .st-pending{background:transparent;color:var(--text-faint);border-color:var(--border);}
+  .st-active{
+    background:rgba(210,153,34,0.12);color:var(--amber);border-color:rgba(210,153,34,0.3);
+    animation:pulseGlow 1.4s ease-in-out infinite;
+  }
+  @keyframes pulseGlow{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(210,153,34,.25);}50%{opacity:0.6;box-shadow:0 0 8px 2px rgba(210,153,34,.15);}}
+  .st-done{background:rgba(63,185,80,0.12);color:var(--green);border-color:rgba(63,185,80,0.3);animation:statusPop .35s var(--ease-out);}
+  @keyframes statusPop{0%{transform:scale(.7);}60%{transform:scale(1.12);}100%{transform:scale(1);}}
+  .st-retry{background:rgba(210,153,34,0.12);color:var(--amber);border-color:rgba(210,153,34,0.3);animation:pulseGlow 1.4s infinite;}
+  .st-unverified{background:rgba(229,83,75,0.12);color:var(--red);border-color:rgba(229,83,75,0.3);animation:statusPop .35s var(--ease-out);}
+  .st-skipped{background:rgba(139,147,161,0.12);color:var(--text-dim);border-color:var(--border);}
+
+  /* live viewer */
+  .viewer-controls{display:flex;gap:4px;align-items:center;}
+  .vc-btn{
+    width:28px;height:28px;background:var(--panel-2);border:1px solid var(--border);
+    border-radius:7px;color:var(--text-dim);font-family:var(--mono);font-size:11px;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;
+    transition:all .2s var(--ease-out);
+  }
+  .vc-btn:hover{border-color:var(--accent);color:var(--text);transform:translateY(-2px);}
+  .vc-btn:active{transform:scale(.92);}
+  #viewerLabel{
+    font-family:var(--mono);font-size:9.5px;color:var(--text-faint);
+    text-transform:none;letter-spacing:0;font-weight:400;
+  }
+  .live-badge{
+    display:none;align-items:center;gap:5px;font-family:var(--mono);font-size:9px;
+    color:var(--amber);text-transform:uppercase;letter-spacing:0.5px;font-weight:700;
+    margin-left:6px;
+  }
+  .live-badge.on{display:inline-flex;}
+  .live-dot{
+    width:6px;height:6px;border-radius:50%;background:var(--amber);
+    box-shadow:0 0 6px var(--amber);animation:pulseGlow 1.2s ease-in-out infinite;
+  }
+  #viewer{
+    background:var(--viewer-bg);color:var(--viewer-text);border-radius:10px;padding:20px;
+    min-height:140px;max-height:360px;overflow-y:auto;
+    font-size:13.5px;line-height:1.75;word-wrap:break-word;
+    border:1px solid var(--border);
+    transition:font-size .15s, box-shadow .3s, border-color .3s;
+    box-shadow:inset 0 2px 8px rgba(0,0,0,.04);
+  }
+  #viewer.live{border-color:var(--amber);box-shadow:inset 0 2px 8px rgba(0,0,0,.04), 0 0 0 3px rgba(210,153,34,0.14);}
+  #viewer::-webkit-scrollbar{width:6px;}
+  #viewer::-webkit-scrollbar-thumb{background:#c9c4b8;border-radius:6px;}
+  #viewer .ph{color:#8a8578;text-align:center;padding:38px 10px;font-size:12.5px;font-family:var(--mono);}
+  #viewer p{margin:0 0 0.8em;}
+  #viewer h1,#viewer h2,#viewer h3{margin:0.6em 0 0.4em;}
+  #viewer img{max-width:100%;height:auto;}
+
+  /* buttons */
+  .btn{
+    width:100%;padding:14px;border:1px solid transparent;border-radius:11px;
+    font-family:var(--sans);font-weight:600;font-size:14px;cursor:pointer;
+    transition:filter .15s, transform .15s var(--ease-out), box-shadow .25s;
+    position:relative;overflow:hidden;
+  }
+  .btn:hover:not(:disabled){transform:translateY(-2px);}
+  .btn:active{filter:brightness(0.92);transform:scale(0.985);}
+  .btn-primary{
+    background:linear-gradient(135deg,var(--accent),#4a7de0,var(--purple));
+    background-size:200% 200%;
+    animation:gradientShift 5s ease infinite;
+    color:#08122a;
+    box-shadow:0 4px 18px rgba(91,141,239,0.3);
+  }
+  [data-theme="light"] .btn-primary{color:#fff;}
+  .btn-primary:hover:not(:disabled){box-shadow:0 8px 28px rgba(91,141,239,0.45);}
+  .btn-primary:disabled{background:var(--panel-2);color:var(--text-faint);cursor:not-allowed;border-color:var(--border);box-shadow:none;animation:none;transform:none;}
+  .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text);margin-top:8px;}
+  .btn-ghost:hover{border-color:var(--accent);box-shadow:0 4px 14px rgba(91,141,239,0.12);}
+  .btn-amber{background:rgba(210,153,34,0.1);color:var(--amber);border:1px solid rgba(210,153,34,0.35);margin-top:8px;}
+  .btn-amber:hover{box-shadow:0 4px 14px rgba(210,153,34,0.18);}
+  .btn-danger{background:rgba(229,83,75,0.1);color:var(--red);border:1px solid rgba(229,83,75,0.35);margin-top:8px;}
+  .btn-danger:hover{box-shadow:0 4px 14px rgba(229,83,75,0.18);}
+  .btn-row{display:flex;gap:8px;}
+  .btn-row .btn{margin-top:8px;}
+
+  /* ripple (added via JS) */
+  .ripple-ink{
+    position:absolute;border-radius:50%;pointer-events:none;
+    background:rgba(255,255,255,0.35);
+    transform:scale(0);animation:rippleGo .55s ease-out forwards;
+  }
+  [data-theme="light"] .btn-ghost .ripple-ink,
+  [data-theme="light"] .filter-btn .ripple-ink{background:rgba(53,103,214,0.18);}
+  @keyframes rippleGo{to{transform:scale(3.2);opacity:0;}}
+
+  .note-box{
+    display:flex;gap:10px;background:var(--panel-2);border:1px solid var(--border);
+    border-radius:10px;padding:13px;font-size:12px;line-height:1.6;color:var(--text-dim);margin-top:14px;
+  }
+  .note-box .ic{
+    font-family:var(--mono);color:var(--accent);font-size:11px;flex-shrink:0;font-weight:700;
+    width:18px;height:18px;border:1px solid rgba(91,141,239,.4);border-radius:50%;
+    display:flex;align-items:center;justify-content:center;margin-top:1px;
+  }
+  kbd{
+    font-family:var(--mono);font-size:10px;background:var(--bg);
+    border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;padding:1px 5px;color:var(--text-dim);
+  }
+
+  .log-box{
+    font-family:var(--mono);font-size:11px;margin-top:14px;max-height:150px;
+    overflow-y:auto;display:none;border-top:1px solid var(--border);padding-top:10px;
+  }
+  .log-line{color:var(--text-faint);padding:2px 0;animation:logIn .25s ease;}
+  @keyframes logIn{from{opacity:0;transform:translateX(-6px);}to{opacity:1;transform:none;}}
+  .log-line.ok{color:var(--green);}
+  .log-line.err{color:var(--red);}
+  .log-line.warn{color:var(--amber);}
+
+  .footer-note{
+    text-align:center;font-size:10.5px;color:var(--text-faint);
+    margin-top:10px;padding:14px;font-family:var(--mono);line-height:1.9;
+  }
+  .footer-note .dot{color:var(--border);margin:0 6px;}
+
+  /* ---------- CHAPTER EDITOR ---------- */
+  .panel-sub{font-size:12px;color:var(--text-dim);line-height:1.55;margin:-6px 0 16px;}
+  .editor-list{max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px;}
+  .editor-list::-webkit-scrollbar{width:5px;}
+  .editor-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+  .editor-row{
+    display:flex;align-items:center;gap:8px;
+    background:var(--panel-2);border:1px solid var(--border);border-radius:9px;padding:9px;
+    transition:border-color .2s, opacity .25s, box-shadow .2s, transform .2s var(--ease-out);
+    content-visibility:auto;
+    contain-intrinsic-size:auto 58px;
+  }
+  .editor-row:hover{border-color:var(--accent);}
+  .editor-row.excluded{opacity:0.4;}
+  .editor-row.dragging{opacity:0.35;border-style:dashed;transform:scale(.99);}
+  .editor-row.drop-target{border-color:var(--accent);box-shadow:0 0 0 2px rgba(91,141,239,0.2);transform:translateY(-1px);}
+  .drag-handle{
+    cursor:grab;color:var(--text-faint);font-size:13px;padding:0 2px;
+    flex-shrink:0;user-select:none;letter-spacing:-2px;font-family:var(--mono);
+    transition:color .2s;
+  }
+  .editor-row:hover .drag-handle{color:var(--accent);}
+  .drag-handle:active{cursor:grabbing;}
+  .editor-pos{font-family:var(--mono);font-size:10.5px;color:var(--text-faint);min-width:20px;text-align:center;}
+  .editor-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+  .editor-title-input{
+    width:100%;background:var(--bg);border:1px solid var(--border);border-radius:7px;
+    color:var(--text);font-family:var(--sans);font-size:12.5px;padding:7px 9px;min-width:0;
+    transition:border-color .2s, box-shadow .2s;
+  }
+  .editor-title-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(91,141,239,0.1);}
+  .editor-title-input:disabled{color:var(--text-faint);cursor:not-allowed;}
+  .editor-wc{font-family:var(--mono);font-size:9px;color:var(--text-faint);padding-left:2px;}
+  .editor-controls{display:flex;gap:3px;flex-shrink:0;}
+  .editor-btn{
+    width:27px;height:27px;background:var(--bg);border:1px solid var(--border);border-radius:7px;
+    color:var(--text-dim);font-family:var(--mono);font-size:12px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;padding:0;
+    transition:all .18s var(--ease-out);
+  }
+  .editor-btn:hover{border-color:var(--accent);color:var(--text);transform:translateY(-1px);}
+  .editor-btn:active{transform:scale(.9);}
+  .editor-btn:disabled{opacity:0.3;cursor:not-allowed;transform:none;}
+  .editor-btn.toggle-off{color:var(--red);border-color:rgba(229,83,75,0.35);}
+  .editor-footer{display:flex;justify-content:space-between;gap:8px;margin-top:12px;flex-wrap:wrap;}
+  .editor-footer-group{display:flex;gap:6px;flex-wrap:wrap;}
+  .mini-btn{
+    background:transparent;border:1px solid var(--border);border-radius:7px;
+    color:var(--text-dim);font-family:var(--mono);font-size:10px;padding:6px 11px;cursor:pointer;
+    transition:all .2s var(--ease-out);position:relative;overflow:hidden;
+  }
+  .mini-btn:hover{color:var(--text);border-color:var(--accent);transform:translateY(-1px);box-shadow:0 3px 10px rgba(91,141,239,.12);}
+
+  /* find & replace */
+  .fnr{
+    margin-top:14px;border:1px solid var(--border);border-radius:10px;
+    background:var(--panel-2);overflow:hidden;transition:border-color .25s;
+  }
+  .fnr:hover{border-color:var(--accent);}
+  .fnr summary{
+    cursor:pointer;padding:11px 13px;font-family:var(--mono);font-size:11px;
+    letter-spacing:0.6px;text-transform:uppercase;color:var(--text-dim);
+    list-style:none;display:flex;justify-content:space-between;user-select:none;
+    transition:color .2s;
+  }
+  .fnr summary:hover{color:var(--text);}
+  .fnr summary::-webkit-details-marker{display:none;}
+  .fnr summary::after{content:'+';font-size:15px;color:var(--text-faint);transition:transform .3s var(--ease-out);}
+  .fnr[open] summary::after{transform:rotate(45deg);color:var(--accent);}
+  .fnr-body{padding:4px 13px 15px;display:flex;flex-direction:column;gap:8px;animation:fadeUp .35s var(--ease-out);}
+  .fnr-row{display:flex;gap:8px;}
+  .fnr-row input[type=text]{
+    flex:1;background:var(--bg);border:1px solid var(--border);border-radius:7px;
+    color:var(--text);font-family:var(--sans);font-size:12.5px;padding:9px 11px;min-width:0;
+    transition:border-color .2s, box-shadow .2s;
+  }
+  .fnr-row input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(91,141,239,0.1);}
+  .fnr-opts{display:flex;align-items:center;gap:14px;font-size:11.5px;color:var(--text-dim);flex-wrap:wrap;}
+  .fnr-opts label{display:flex;align-items:center;gap:5px;cursor:pointer;}
+  .fnr-apply{
+    background:var(--accent);color:#08122a;border:none;border-radius:8px;
+    font-family:var(--sans);font-weight:600;font-size:12px;padding:9px 15px;cursor:pointer;
+    transition:transform .18s var(--ease-out), box-shadow .25s;
+    position:relative;overflow:hidden;
+  }
+  .fnr-apply:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(91,141,239,.35);}
+  .fnr-apply:active{transform:scale(.96);}
+  [data-theme="light"] .fnr-apply{color:#fff;}
+  .fnr-hint{font-size:10.5px;color:var(--text-faint);line-height:1.55;}
+
+  /* ---------- EXPORT TABS ---------- */
+  .export-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}
+  .export-tab{
+    flex:1 1 30%;min-width:96px;
+    padding:10px 4px;background:var(--panel-2);border:1px solid var(--border);border-radius:9px;
+    color:var(--text-dim);font-family:var(--mono);font-size:11px;font-weight:600;
+    cursor:pointer;text-align:center;transition:all .2s var(--ease-out);
+    position:relative;overflow:hidden;
+  }
+  .export-tab:hover{border-color:var(--accent);transform:translateY(-2px);}
+  .export-tab.active{
+    border-color:var(--accent);color:var(--accent);background:rgba(91,141,239,0.08);
+    box-shadow:0 4px 14px rgba(91,141,239,0.18);
+  }
+
+  /* ---------- GLOBAL BANNERS ---------- */
+  .global-banner{
+    display:none;border-radius:var(--radius);padding:15px 17px;margin-bottom:16px;
+    font-size:12.5px;line-height:1.6;animation:panelIn .35s var(--ease-out);
+  }
+  .global-banner.show{display:block;}
+  .global-banner.error{background:rgba(229,83,75,0.1);border:1px solid rgba(229,83,75,0.4);color:var(--text);}
+  .global-banner.warn{background:rgba(210,153,34,0.1);border:1px solid rgba(210,153,34,0.4);color:var(--text);}
+  .global-banner.info{background:rgba(91,141,239,0.08);border:1px solid rgba(91,141,239,0.35);color:var(--text);}
+  .global-banner-head{
+    display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
+    font-weight:700;font-family:var(--mono);font-size:11.5px;
+    text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;
+  }
+  .global-banner.error .global-banner-head{color:var(--red);}
+  .global-banner.warn .global-banner-head{color:var(--amber);}
+  .global-banner.info .global-banner-head{color:var(--accent);}
+  .banner-dismiss{
+    background:none;border:none;color:var(--text-faint);cursor:pointer;
+    font-family:var(--mono);font-size:13px;padding:0;line-height:1;flex-shrink:0;
+    transition:color .2s, transform .2s;
+  }
+  .banner-dismiss:hover{color:var(--text);transform:rotate(90deg);}
+  .banner-actions{display:flex;gap:8px;margin-top:11px;flex-wrap:wrap;}
+  .banner-btn{
+    padding:8px 13px;border-radius:8px;font-family:var(--sans);font-size:12px;font-weight:600;
+    cursor:pointer;border:1px solid var(--border);background:var(--panel-2);color:var(--text);
+    transition:all .2s var(--ease-out);position:relative;overflow:hidden;
+  }
+  .banner-btn:hover{border-color:var(--accent);transform:translateY(-1px);}
+  .banner-btn.primary{background:var(--accent);color:#08122a;border-color:var(--accent);}
+  [data-theme="light"] .banner-btn.primary{color:#fff;}
+  .banner-detail{
+    margin-top:8px;font-family:var(--mono);font-size:10.5px;color:var(--text-faint);
+    white-space:pre-wrap;word-break:break-word;
+  }
+  .banner-detail summary{cursor:pointer;color:var(--text-dim);}
+
+  /* ---------- DIFF / COMPARE VIEW ---------- */
+  .compare-toggle{
+    background:none;border:1px solid var(--border);color:var(--text-faint);
+    font-family:var(--mono);font-size:9.5px;padding:3px 8px;border-radius:6px;
+    cursor:pointer;white-space:nowrap;flex-shrink:0;transition:all .2s var(--ease-out);
+  }
+  .compare-toggle:hover{color:var(--text);border-color:var(--accent);transform:translateY(-1px);}
+  .compare-panel{display:none;margin-top:6px;margin-bottom:2px;border:1px solid var(--border);border-radius:9px;overflow:hidden;}
+  .compare-panel.show{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);animation:panelIn .3s var(--ease-out);}
+  @media (max-width:560px){.compare-panel.show{grid-template-columns:1fr;}}
+  .compare-col{background:var(--panel-2);padding:11px;max-height:220px;overflow-y:auto;}
+  .compare-col-label{
+    font-family:var(--mono);font-size:9.5px;font-weight:700;text-transform:uppercase;
+    letter-spacing:0.5px;color:var(--text-faint);margin-bottom:6px;
+  }
+  .compare-col-text{font-size:12px;line-height:1.65;color:var(--text-dim);white-space:pre-wrap;}
+  .compare-col-text.translated{color:var(--text);}
+
+  /* ---------- TOASTS ---------- */
+  #toastWrap{
+    position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+    display:flex;flex-direction:column;gap:8px;z-index:9999;
+    width:min(400px, calc(100vw - 32px));pointer-events:none;
+  }
+  .toast{
+    background:var(--panel);border:1px solid var(--border);border-radius:11px;
+    padding:12px 15px;font-size:12.5px;color:var(--text);
+    box-shadow:var(--shadow);display:flex;align-items:center;gap:10px;
+    animation:toastIn .35s var(--ease-out);pointer-events:auto;
+    backdrop-filter:blur(8px);
+  }
+  .toast.out{animation:toastOut .3s ease forwards;}
+  @keyframes toastIn{from{opacity:0;transform:translateY(16px) scale(.96);}to{opacity:1;transform:none;}}
+  @keyframes toastOut{to{opacity:0;transform:translateY(10px) scale(.97);}}
+  .toast .t-ic{font-family:var(--mono);font-weight:700;font-size:12px;flex-shrink:0;}
+  .toast.ok .t-ic{color:var(--green);}
+  .toast.err .t-ic{color:var(--red);}
+  .toast.info .t-ic{color:var(--accent);}
+  .toast.warn .t-ic{color:var(--amber);}
+
+  /* sticky mini progress */
+  #stickyProg{
+    position:fixed;top:0;left:0;right:0;height:3px;z-index:9998;
+    background:transparent;pointer-events:none;opacity:0;transition:opacity .3s;
+  }
+  #stickyProg.on{opacity:1;}
+  #stickyProg .bar{
+    height:100%;width:0%;
+    background:linear-gradient(90deg,var(--accent),var(--purple));
+    transition:width .45s ease;
+    box-shadow:0 0 8px rgba(91,141,239,.6);
+  }
+
+  /* ---------- PREMIUM LIVE ODOMETER ---------- */
+  .odo-wrap{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:26px 16px;
+    background:linear-gradient(180deg, #121820 0%, #0b0f14 100%);
+    border:1px solid var(--border);border-radius:var(--radius);
+    margin-bottom:16px;box-shadow:inset 0 2px 10px rgba(0,0,0,0.5);
+    animation:panelIn .5s var(--ease-out) both;
+  }
+  [data-theme="light"] .odo-wrap{
+    background:linear-gradient(180deg, #1b2330 0%, #10151d 100%);
+  }
+  .odo-header{display:flex;align-items:center;gap:10px;margin-bottom:16px;}
+  .live-dot-pulse{
+    width:9px;height:9px;background:#ff3b3b;border-radius:50%;
+    box-shadow:0 0 12px #ff3b3b;animation:redPulse 1.2s infinite;
+  }
+  @keyframes redPulse{
+    0%,100%{opacity:1;box-shadow:0 0 8px #ff3b3b;}
+    50%{opacity:0.5;box-shadow:0 0 16px 4px rgba(255,59,59,0.4);}
+  }
+  .odo-label{
+    color:#8b93a1;text-transform:uppercase;letter-spacing:3.4px;
+    font-weight:700;font-size:11.5px;font-family:var(--sans);
+  }
+  .odo-container{
+    display:flex;background:#050505;padding:8px 10px;
+    border-radius:10px;
+    box-shadow:inset 0 8px 20px rgba(0,0,0,1), 0 2px 5px rgba(255,255,255,0.05);
+    border:2px solid #222;border-top-color:#333;border-bottom-color:#111;
+    max-width:100%;
+  }
+  .odo-window{
+    width:34px;height:52px;overflow:hidden;background:#151515;
+    margin:0 2px;border-radius:4px;position:relative;
+    box-shadow:inset 0 10px 18px rgba(0,0,0,0.9), inset 0 -10px 18px rgba(0,0,0,0.9);
+    border:1px solid #000;
+  }
+  .odo-window:last-child{
+    background:linear-gradient(180deg, #8b0000 0%, #b30000 50%, #8b0000 100%);
+  }
+  .odo-window::before{
+    content:'';position:absolute;top:0;left:0;right:0;height:40%;
+    background:linear-gradient(180deg, rgba(0,0,0,0.85) 0%, transparent 100%);z-index:2;pointer-events:none;
+  }
+  .odo-window::after{
+    content:'';position:absolute;bottom:0;left:0;right:0;height:40%;
+    background:linear-gradient(0deg, rgba(0,0,0,0.85) 0%, transparent 100%);z-index:2;pointer-events:none;
+  }
+  .odo-center-line{
+    position:absolute;top:50%;left:0;right:0;height:2px;
+    background:rgba(255,255,255,0.08);z-index:3;
+    box-shadow:0 1px 3px rgba(0,0,0,0.6);pointer-events:none;
+  }
+  .odo-column{display:flex;flex-direction:column;will-change:transform;}
+  .odo-digit{
+    height:52px;display:flex;align-items:center;justify-content:center;
+    font-size:30px;font-family:var(--mono);color:#f0f0f0;font-weight:700;
+    text-shadow:0 2px 4px rgba(0,0,0,0.8);
+  }
+  @media (max-width:400px){
+    .odo-window{width:28px;height:44px;}
+    .odo-digit{height:44px;font-size:24px;}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important;}
+    html{scroll-behavior:auto;}
+    .fade-up{opacity:1;}
+  }
+</style>
+</head>
+<body>
+<div class="bg-orbs" aria-hidden="true"><span></span><span></span><span></span></div>
+<div id="stickyProg" aria-hidden="true"><div class="bar" id="stickyBar"></div></div>
+<div id="toastWrap" aria-live="polite"></div>
+
+<div class="shell">
+
+  <!-- एडवांस्ड लाइव ओडोमीटर (Live Visitor Odometer) -->
+  <section class="odo-wrap fade-up" aria-hidden="true">
+    <div class="odo-header">
+      <span class="live-dot-pulse"></span>
+      <span class="odo-label">कुल लाइव दर्शक</span>
+    </div>
+    <div class="odo-container" id="odo-box">
+      <!-- digits generated by JS -->
+    </div>
+  </section>
+
+  <div id="globalBanner" class="global-banner"></div>
+  <div id="resumeBanner" class="global-banner info"></div>
+  <div id="updateBanner" class="global-banner info"></div>
+
+  <header class="app-header fade-up">
+    <div class="brand-row">
+      <div class="brand-mark">DT</div>
+      <div>
+        <div class="tag">100% Local &middot; Pro &middot; PWA</div>
+        <h1>Document Translation Verifier</h1>
+      </div>
+      <div class="header-actions">
+        <button class="install-btn" id="installBtn" title="Install this app on your device">&#8681; Install</button>
+        <button class="icon-btn" id="themeToggle" title="Toggle light/dark theme" aria-label="Toggle theme">&#9788;</button>
+      </div>
+    </div>
+    <p>Upload EPUB, PDF, DOCX or TXT, turn on Chrome's translate, and let this tool verify every chapter before you export. Nothing ever leaves your browser.</p>
+    <span class="net-pill" id="netPill">Offline mode — cached app, exports still work</span>
+  </header>
+
+  <!-- UPLOAD -->
+  <section class="panel fade-up d1" id="upload-section">
+    <div class="panel-head">
+      <span class="panel-label">Source File</span>
+    </div>
+    <label class="drop" id="dropZone">
+      <input type="file" id="epubFile" accept=".epub,.pdf,.docx,.txt">
+      <span class="drop-icon">&#128218;</span>
+      <span class="drop-label">Select or drop a document</span>
+      <span class="drop-sub">.epub &middot; .pdf &middot; .docx &middot; .txt</span>
+    </label>
+    <div id="fileNameShow"></div>
+
+    <div id="metaBox" style="display:none;margin-top:14px;">
+      <div class="meta-row"><span class="k">TITLE</span><span class="v" id="mTitle">—</span></div>
+      <div class="meta-row"><span class="k">CHAPTERS</span><span class="v" id="mChapters">—</span></div>
+      <div class="meta-row"><span class="k">EST. WORDS</span><span class="v" id="mWords">—</span></div>
+      <div class="meta-row"><span class="k">STATUS</span><span class="v" id="mStatus">Loaded</span></div>
+    </div>
+
+    <div class="lang-field" id="langField" style="display:none;">
+      <label for="targetLang">Target language (helps verification)</label>
+      <select id="targetLang">
+        <option value="auto">Auto-detect any translation</option>
+        <option value="script">Non-Latin script (Hindi, Chinese, Arabic, Russian…)</option>
+        <option value="latin">Latin-script language (French, Spanish, German…)</option>
+      </select>
+      <div class="lang-hint">Pick "Latin-script" for languages using the same alphabet as English — it uses a stricter text-difference check instead of a script change.</div>
+
+      <details class="settings" id="settingsBox">
+        <summary>Advanced settings</summary>
+        <div class="settings-grid">
+          <div class="setting-field">
+            <label for="setTimeout">Verify timeout per chapter</label>
+            <div class="range-row">
+              <input type="range" id="setTimeout" min="4" max="25" step="1" value="8">
+              <span class="range-val" id="setTimeoutVal">8s</span>
+            </div>
+          </div>
+          <div class="setting-field">
+            <label for="setRetries">Max retries per chapter</label>
+            <div class="range-row">
+              <input type="range" id="setRetries" min="1" max="4" step="1" value="2">
+              <span class="range-val" id="setRetriesVal">2</span>
+            </div>
+          </div>
+          <div class="setting-field">
+            <label for="setGap">Delay between chapters</label>
+            <div class="range-row">
+              <input type="range" id="setGap" min="0" max="4000" step="250" value="500">
+              <span class="range-val" id="setGapVal">0.5s</span>
+            </div>
+          </div>
+          <div class="setting-field">
+            <label for="setScroll">Auto-scroll speed</label>
+            <div class="range-row">
+              <input type="range" id="setScroll" min="80" max="500" step="20" value="200">
+              <span class="range-val" id="setScrollVal">200ms</span>
+            </div>
+          </div>
+          <div class="setting-field">
+            <label for="rangeFrom">Chapter range (from – to)</label>
+            <div class="range-pair">
+              <input type="number" class="num-input" id="rangeFrom" min="1" value="1" aria-label="From chapter">
+              <span>&ndash;</span>
+              <input type="number" class="num-input" id="rangeTo" min="1" value="1" aria-label="To chapter">
+            </div>
+          </div>
+          <div class="setting-field">
+            <label for="setSound">Completion sound</label>
+            <select id="setSound" class="num-input" style="padding:6px 10px;">
+              <option value="on">On</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <div class="setting-field">
+            <label for="setNotify">Desktop notification</label>
+            <select id="setNotify" class="num-input" style="padding:6px 10px;">
+              <option value="on">On (when tab hidden)</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <div class="setting-field">
+            <label for="setMemSaver">Memory saver</label>
+            <select id="setMemSaver" class="num-input" style="padding:6px 10px;">
+              <option value="on">On (recommended)</option>
+              <option value="off">Off (full compare text)</option>
+            </select>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div id="parseWarnings" class="global-banner warn" style="margin-top:12px;margin-bottom:0;"></div>
+  </section>
+
+  <!-- CHAPTERS + PROGRESS -->
+  <section class="panel" id="chapPanel" style="display:none;">
+    <div class="panel-head">
+      <span class="panel-label">Chapters <span class="saved-pill" id="savedPill">auto-saved</span></span>
+    </div>
+    <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    <div class="prog-label">
+      <span id="progText">0 / 0 completed</span>
+      <span id="etaText"></span>
+      <span id="progPercent">0%</span>
+    </div>
+    <div class="stat-chips" id="statChips">
+      <span class="chip chip-done">&#10003; <b id="statDone">0</b> verified</span>
+      <span class="chip chip-issue">&#9888; <b id="statIssue">0</b> unverified</span>
+      <span class="chip chip-skip">&#8631; <b id="statSkip">0</b> skipped</span>
+      <span class="chip"><b id="statPending">0</b> pending</span>
+      <span class="chip chip-words"><b id="statWords">0</b> words out</span>
+      <span class="chip"><b id="statReadTime">0m</b> read time</span>
+    </div>
+    <div class="chap-toolbar">
+      <input class="chap-search" id="chapFilter" type="search" placeholder="Filter chapters&hellip;" aria-label="Filter chapters">
+      <div class="filter-btns" id="statusFilters">
+        <button class="filter-btn active" data-f="all">All</button>
+        <button class="filter-btn" data-f="pending">Pending</button>
+        <button class="filter-btn" data-f="done">Done</button>
+        <button class="filter-btn" data-f="issues">Issues</button>
+      </div>
+    </div>
+    <div class="chap-list" id="chapList"></div>
+  </section>
+
+  <!-- LIVE VIEWER -->
+  <section class="panel" id="viewerPanel" style="display:none;">
+    <div class="panel-head">
+      <span class="panel-label">Preview <span id="viewerLabel"></span><span class="live-badge" id="liveBadge"><span class="live-dot"></span>Live</span></span>
+      <div class="viewer-controls">
+        <button class="vc-btn" id="fontMinus" title="Smaller text" aria-label="Decrease font size">A-</button>
+        <button class="vc-btn" id="fontPlus" title="Larger text" aria-label="Increase font size">A+</button>
+        <button class="vc-btn" id="copyViewer" title="Copy visible text" aria-label="Copy visible text">&#10697;</button>
+      </div>
+    </div>
+    <div id="viewer"><div class="ph">Click a chapter to preview it, or start the run to watch live</div></div>
+  </section>
+
+  <!-- ACTION -->
+  <section class="panel" id="actionPanel" style="display:none;">
+    <div class="panel-head">
+      <span class="panel-label">Run</span>
+    </div>
+    <button class="btn btn-primary" id="startBtn" disabled>Start Verified Translation</button>
+    <div class="btn-row">
+      <button class="btn btn-amber" id="pauseBtn" style="display:none;">Pause</button>
+      <button class="btn btn-ghost" id="skipBtn" style="display:none;">Skip Chapter</button>
+      <button class="btn btn-danger" id="stopBtn" style="display:none;">Stop</button>
+    </div>
+    <button class="btn btn-ghost" id="retryFailedBtn" style="display:none;">Retry Unverified / Skipped Chapters</button>
+
+    <div class="note-box">
+      <div class="ic">i</div>
+      <div>Enable Chrome's translation first (address bar icon, or right-click &rarr; Translate). Each chapter is scrolled and checked for translated text automatically.<br>
+      <kbd>S</kbd> start &middot; <kbd>P</kbd> pause &middot; <kbd>K</kbd> skip &middot; <kbd>Esc</kbd> stop</div>
+    </div>
+
+    <div id="logBox" class="log-box"></div>
+  </section>
+
+  <!-- CHAPTER EDITOR -->
+  <section class="panel" id="editorPanel" style="display:none;">
+    <div class="panel-head">
+      <span class="panel-label">Review &amp; Arrange</span>
+    </div>
+    <p class="panel-sub">Rename chapters, drag <span style="font-family:var(--mono);">&#8942;&#8942;</span> to reorder, or exclude chapters — affects exports only.</p>
+    <div class="editor-list" id="editorList"></div>
+
+    <details class="fnr" id="fnrBox">
+      <summary>Find &amp; Replace</summary>
+      <div class="fnr-body">
+        <div class="fnr-row">
+          <input type="text" id="fnrFind" placeholder="Find text&hellip;" aria-label="Find text">
+          <input type="text" id="fnrReplace" placeholder="Replace with&hellip;" aria-label="Replace with">
+        </div>
+        <div class="fnr-opts">
+          <label><input type="checkbox" id="fnrCase"> Match case</label>
+          <span id="fnrPreview" style="font-family:var(--mono);font-size:10.5px;"></span>
+          <button class="fnr-apply" id="fnrApplyBtn" style="margin-left:auto;">Replace All</button>
+        </div>
+        <div class="fnr-hint">Fixes recurring mistranslations across all included chapters. Auto-saved and reflected in every export.</div>
+      </div>
+    </details>
+
+    <div class="editor-footer">
+      <div class="editor-footer-group">
+        <button class="mini-btn" id="backupExportBtn" title="Save all progress as a .json file">&#8681; Backup .json</button>
+        <button class="mini-btn" id="backupImportBtn" title="Restore progress from a backup file">&#8683; Restore backup</button>
+        <input type="file" id="backupFileInput" accept=".json,application/json" style="display:none;">
+      </div>
+      <button class="mini-btn" id="resetOrderBtn">Reset original order</button>
+    </div>
+  </section>
+
+  <!-- DOWNLOAD -->
+  <section class="panel" id="downloadPanel" style="display:none;">
+    <div class="panel-head">
+      <span class="panel-label">Export</span>
+    </div>
+    <div class="meta-row"><span class="k">TRANSLATED</span><span class="v" id="dDone">0</span></div>
+    <div class="meta-row"><span class="k">SKIPPED / UNVERIFIED</span><span class="v" id="dSkipped">0</span></div>
+    <div class="meta-row"><span class="k">WORDS</span><span class="v" id="dWords">0</span></div>
+
+    <div class="export-tabs" id="exportTabs" style="margin-top:12px;">
+      <button class="export-tab active" data-mode="story">Story TXT</button>
+      <button class="export-tab" data-mode="txt">Chapters ZIP</button>
+      <button class="export-tab" data-mode="epub">EPUB</button>
+      <button class="export-tab" data-mode="md">Markdown</button>
+      <button class="export-tab" data-mode="html">HTML</button>
+    </div>
+
+    <button class="btn btn-primary" id="downloadBtn">Download story as a single .txt file</button>
+    <div class="note-box" id="exportNote" style="display:none;"><div class="ic">i</div><div id="exportNoteText"></div></div>
+  </section>
+
+  <p class="footer-note fade-up d2">
+    100% local<span class="dot">&bull;</span>No uploads<span class="dot">&bull;</span>Auto-saved progress<span class="dot">&bull;</span>Works offline (PWA)
+  </p>
+
+</div>
+
+<script type="module">
+  /* ============================================================
+     LIVE VISITOR ODOMETER — Firebase Realtime Database
+     - Har visitor par counter +1 (transaction, race-safe)
+     - onValue live-sync: doosra visitor aaye to meter turant ghoomta hai
+     - Firebase fail ho (offline / blocked) to app bina counter ke chalti hai
+     ============================================================ */
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getDatabase, ref, runTransaction, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBVqZNnkReib87I4HQgDD1SOy2Ms8rDtho",
+    authDomain: "project-406b757a-8717-4cc8-857.firebaseapp.com",
+    databaseURL: "https://project-406b757a-8717-4cc8-857-default-rtdb.firebaseio.com",
+    projectId: "project-406b757a-8717-4cc8-857",
+    storageBucket: "project-406b757a-8717-4cc8-857.firebasestorage.app",
+    messagingSenderId: "629212608512",
+    appId: "1:629212608512:web:0df8d0a3354557824200e5",
+    measurementId: "G-W59CENB0G2"
+  };
+
+  const NUM_DIGITS = 7;
+  const DIGIT_SETS = 8;               // long smooth rolling effect
+  const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const dibba = document.getElementById('odo-box');
+  const columns = [];
+  const currentPositions = Array(NUM_DIGITS).fill(0);
+
+  /* digit height CSS ke responsive breakpoints ke sath match hona chahiye */
+  function digitHeight(){
+    const d = columns[0] && columns[0].firstElementChild;
+    return d ? d.getBoundingClientRect().height : 52;
+  }
+
+  /* ---- build the meter frame ---- */
+  for (let i = 0; i < NUM_DIGITS; i++) {
+    const khidki = document.createElement('div');
+    khidki.className = 'odo-window';
+    khidki.innerHTML = '<div class="odo-center-line"></div>';
+
+    const stambh = document.createElement('div');
+    stambh.className = 'odo-column';
+    for (let k = 0; k < DIGIT_SETS; k++) {
+      for (let j = 0; j <= 9; j++) {
+        const ankDiv = document.createElement('div');
+        ankDiv.className = 'odo-digit';
+        ankDiv.textContent = j;
+        stambh.appendChild(ankDiv);
+      }
+    }
+    khidki.appendChild(stambh);
+    dibba.appendChild(khidki);
+    columns.push(stambh);
+  }
+
+  function updateOdometer(newVal, isFirstLoad = false) {
+    if (isNaN(newVal)) newVal = 0;
+    const valStr = String(Math.max(0, Math.floor(newVal))).padStart(NUM_DIGITS, '0').slice(-NUM_DIGITS);
+    const h = digitHeight();
+    const maxPos = DIGIT_SETS * 10 - 10;
+
+    for (let i = 0; i < NUM_DIGITS; i++) {
+      const targetDigit = parseInt(valStr[i], 10);
+      let currentPos = currentPositions[i];
+      const currentDigit = currentPos % 10;
+
+      let diff = targetDigit - currentDigit;
+      if (diff < 0) diff += 10;
+
+      /* first load: fast long spin that lands on the real number */
+      const stepsToMove = isFirstLoad ? (30 + targetDigit) : diff;
+      if (!isFirstLoad && diff === 0) continue;
+
+      /* wrap back invisibly if the strip is about to run out */
+      if (currentPos + stepsToMove > maxPos) {
+        currentPos = currentPos % 10;
+        columns[i].style.transition = 'none';
+        columns[i].style.transform = `translateY(-${currentPos * h}px)`;
+        void columns[i].offsetHeight; // force reflow
+      }
+      currentPositions[i] = currentPos + stepsToMove;
+
+      const col = columns[i];
+      const dur = REDUCED ? 0 : (isFirstLoad ? 2.5 : 0.8);
+      setTimeout(() => {
+        col.style.transition = `transform ${dur}s cubic-bezier(0.25, 1, 0.25, 1)`;
+        col.style.transform = `translateY(-${currentPositions[i] * h}px)`;
+      }, (isFirstLoad && !REDUCED) ? (i * 150) : 0);
+    }
+  }
+
+  /* keep meter aligned when the viewport (digit height) changes */
+  let resizeT = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => {
+      const h = digitHeight();
+      columns.forEach((col, i) => {
+        col.style.transition = 'none';
+        col.style.transform = `translateY(-${currentPositions[i] * h}px)`;
+      });
+    }, 150);
+  });
+
+  /* ---- connect to Firebase (fail-safe) ---- */
+  try {
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const darshakRef = ref(db, 'darshak_ginti_pro');
+
+    /* de-dupe: ek hi browser session me refresh par baar-baar count na ho */
+    let alreadyCounted = false;
+    try { alreadyCounted = sessionStorage.getItem('dtv_counted') === '1'; } catch (e) {}
+    if (!alreadyCounted) {
+      runTransaction(darshakRef, (vartamanGinti) => (vartamanGinti || 0) + 1)
+        .then(() => { try { sessionStorage.setItem('dtv_counted', '1'); } catch (e) {} })
+        .catch(() => {});
+    }
+
+    let isFirst = true;
+    onValue(darshakRef, (snapshot) => {
+      updateOdometer(snapshot.val() || 0, isFirst);
+      isFirst = false;
+    }, () => { updateOdometer(0, true); });
+  } catch (err) {
+    /* offline / blocked — show zeros, app keeps working */
+    updateOdometer(0, true);
+  }
+</script>
+<script>
+"use strict";
+/* ================================================================
+   DOCUMENT TRANSLATION VERIFIER — PRO (PWA edition)
+   Single-file app. Sections:
+   1. State & DOM refs          7. Chapter list (low-RAM render)
+   2. Theme                     8. Translate-verify core & main loop
+   3. Settings                  9. Editor, Find&Replace, Backup
+   4. Toasts / sound / wakelock 10. Exports (Story TXT/ZIP/EPUB/MD/HTML)
+   5. Sessions (IndexedDB)      11. UI polish (ripple)
+   6. Parsing (EPUB/PDF/DOCX/TXT) 12. PWA (SW, install, offline)
+   ================================================================ */
+
+/* ============ 1. STATE ============ */
+let book = null;
+let currentFile = null;
+let chapters = [];
+let currentIdx = -1;
+let running = false;
+let paused = false;
+let stopRequested = false;
+let skipRequested = false;
+let exportOrder = [];
+let bookLang = 'en';
+let sessionKey = null;
+let idbAvailable = true;
+let consecutiveVerifyFailures = 0;
+let verifyMode = 'auto';        // auto | script | latin
+let statusFilter = 'all';
+let textFilter = '';
+let runStartTime = 0;
+let runTimer = null;
+let chapterDurations = [];      // capped ring buffer for ETA
+let wakeLock = null;
+let exportMode = 'story';
+const BASE_TITLE = document.title;
+const MAX_LOG_LINES = 150;      // low-RAM: cap log DOM nodes
+const MAX_DURATION_SAMPLES = 40;
+const ORIG_SNIPPET = 4000;      // low-RAM: cap stored original text (memory saver mode)
+
+const el = id => document.getElementById(id);
+
+const fileInput = el('epubFile');
+const dropZone = el('dropZone');
+const fileNameShow = el('fileNameShow');
+const metaBox = el('metaBox');
+const mTitle = el('mTitle'), mChapters = el('mChapters'), mStatus = el('mStatus'), mWords = el('mWords');
+const langField = el('langField');
+const targetLang = el('targetLang');
+const parseWarnings = el('parseWarnings');
+const chapPanel = el('chapPanel');
+const chapList = el('chapList');
+const progFill = el('progFill');
+const progText = el('progText');
+const progPercent = el('progPercent');
+const etaText = el('etaText');
+const viewerPanel = el('viewerPanel');
+const viewer = el('viewer');
+const viewerLabel = el('viewerLabel');
+const liveBadge = el('liveBadge');
+const actionPanel = el('actionPanel');
+const startBtn = el('startBtn');
+const pauseBtn = el('pauseBtn');
+const skipBtn = el('skipBtn');
+const stopBtn = el('stopBtn');
+const retryFailedBtn = el('retryFailedBtn');
+const logBox = el('logBox');
+const downloadPanel = el('downloadPanel');
+const dDone = el('dDone');
+const dSkipped = el('dSkipped');
+const dWords = el('dWords');
+const downloadBtn = el('downloadBtn');
+const editorPanel = el('editorPanel');
+const editorList = el('editorList');
+const exportTabs = el('exportTabs');
+const exportNote = el('exportNote');
+const exportNoteText = el('exportNoteText');
+const globalBanner = el('globalBanner');
+const resumeBanner = el('resumeBanner');
+const updateBanner = el('updateBanner');
+const savedPill = el('savedPill');
+const stickyProg = el('stickyProg');
+const stickyBar = el('stickyBar');
+const rangeFrom = el('rangeFrom');
+const rangeTo = el('rangeTo');
+
+targetLang.addEventListener('change', ()=>{ verifyMode = targetLang.value; saveSettings(); });
+
+/* ============ 2. THEME ============ */
+const THEME_KEY = 'dtv_theme';
+function applyTheme(t){
+  document.documentElement.dataset.theme = t;
+  el('themeToggle').innerHTML = t === 'dark' ? '&#9788;' : '&#9789;';
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if(metaTheme) metaTheme.content = t === 'dark' ? '#0b0f14' : '#f2f4f8';
+  try{ localStorage.setItem(THEME_KEY, t); }catch(e){}
+}
+el('themeToggle').addEventListener('click', ()=>{
+  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+});
+try{
+  const savedTheme = localStorage.getItem(THEME_KEY);
+  if(savedTheme === 'light' || savedTheme === 'dark') applyTheme(savedTheme);
+}catch(e){}
+
+/* ============ 3. SETTINGS ============ */
+const SETTINGS_KEY = 'dtv_settings_v3';
+const settings = {
+  timeoutMs: 8000, maxRetries: 2, gapMs: 500,
+  scrollMs: 200, sound: 'on', notify: 'on', memSaver: 'on'
+};
+
+function loadSettings(){
+  try{
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if(raw){
+      const s = JSON.parse(raw);
+      if(typeof s.timeoutMs === 'number') settings.timeoutMs = s.timeoutMs;
+      if(typeof s.maxRetries === 'number') settings.maxRetries = s.maxRetries;
+      if(typeof s.gapMs === 'number') settings.gapMs = s.gapMs;
+      if(typeof s.scrollMs === 'number') settings.scrollMs = s.scrollMs;
+      if(s.sound) settings.sound = s.sound;
+      if(s.notify) settings.notify = s.notify;
+      if(s.memSaver) settings.memSaver = s.memSaver;
+      if(s.verifyMode){ verifyMode = s.verifyMode; targetLang.value = s.verifyMode; }
+    }
+  }catch(e){}
+  el('setTimeout').value = Math.round(settings.timeoutMs/1000);
+  el('setRetries').value = settings.maxRetries;
+  el('setGap').value = settings.gapMs;
+  el('setScroll').value = settings.scrollMs;
+  el('setSound').value = settings.sound;
+  el('setNotify').value = settings.notify;
+  el('setMemSaver').value = settings.memSaver;
+  refreshSettingLabels();
+}
+function saveSettings(){
+  try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify({...settings, verifyMode})); }catch(e){}
+}
+function refreshSettingLabels(){
+  el('setTimeoutVal').textContent = Math.round(settings.timeoutMs/1000) + 's';
+  el('setRetriesVal').textContent = settings.maxRetries;
+  el('setGapVal').textContent = (settings.gapMs/1000).toFixed(2).replace(/\.?0+$/,'') + 's';
+  el('setScrollVal').textContent = settings.scrollMs + 'ms';
+}
+el('setTimeout').addEventListener('input', e=>{ settings.timeoutMs = parseInt(e.target.value,10)*1000; refreshSettingLabels(); saveSettings(); });
+el('setRetries').addEventListener('input', e=>{ settings.maxRetries = parseInt(e.target.value,10); refreshSettingLabels(); saveSettings(); });
+el('setGap').addEventListener('input', e=>{ settings.gapMs = parseInt(e.target.value,10); refreshSettingLabels(); saveSettings(); });
+el('setScroll').addEventListener('input', e=>{ settings.scrollMs = parseInt(e.target.value,10); refreshSettingLabels(); saveSettings(); });
+el('setSound').addEventListener('change', e=>{ settings.sound = e.target.value; saveSettings(); });
+el('setNotify').addEventListener('change', e=>{ settings.notify = e.target.value; saveSettings(); });
+el('setMemSaver').addEventListener('change', e=>{ settings.memSaver = e.target.value; saveSettings(); });
+loadSettings();
+
+function clampRangeInputs(){
+  const n = chapters.length || 1;
+  let from = parseInt(rangeFrom.value, 10) || 1;
+  let to = parseInt(rangeTo.value, 10) || n;
+  from = Math.min(Math.max(1, from), n);
+  to = Math.min(Math.max(from, to), n);
+  rangeFrom.value = from; rangeTo.value = to;
+  return {from, to};
+}
+rangeFrom.addEventListener('change', clampRangeInputs);
+rangeTo.addEventListener('change', clampRangeInputs);
+
+/* ============ 4. TOASTS / SOUND / NOTIFY / WAKELOCK ============ */
+const toastWrap = el('toastWrap');
+function showToast(msg, type='info', ms=2800){
+  const icons = {ok:'\u2713', err:'\u2715', info:'i', warn:'!'};
+  // low-RAM: never allow more than 4 toasts at once
+  while(toastWrap.children.length >= 4) toastWrap.firstChild.remove();
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.innerHTML = `<span class="t-ic">${icons[type]||'i'}</span><span></span>`;
+  t.lastElementChild.textContent = msg;
+  toastWrap.appendChild(t);
+  setTimeout(()=>{
+    t.classList.add('out');
+    setTimeout(()=>t.remove(), 320);
+  }, ms);
+}
+
+function playChime(){
+  if(settings.sound !== 'on') return;
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const notes = [523.25, 659.25, 783.99];
+    notes.forEach((f, i)=>{
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, ctx.currentTime + i*0.12);
+      g.gain.linearRampToValueAtTime(0.12, ctx.currentTime + i*0.12 + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i*0.12 + 0.5);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + i*0.12);
+      o.stop(ctx.currentTime + i*0.12 + 0.55);
+    });
+    setTimeout(()=>ctx.close().catch(()=>{}), 1500);
+  }catch(e){}
+}
+
+function requestNotifyPermission(){
+  if(settings.notify !== 'on' || !('Notification' in window)) return;
+  if(Notification.permission === 'default'){
+    try{ Notification.requestPermission().catch(()=>{}); }catch(e){}
+  }
+}
+function notifyDone(msg){
+  if(settings.notify !== 'on' || !('Notification' in window)) return;
+  if(document.visibilityState === 'visible') return; // only when tab hidden
+  if(Notification.permission === 'granted'){
+    try{
+      const n = new Notification('Translation run finished', {body: msg, tag:'dtv-done', icon:'icons/icon.svg'});
+      n.onclick = ()=>{ window.focus(); n.close(); };
+    }catch(e){}
+  }
+}
+
+async function acquireWakeLock(){
+  if(!('wakeLock' in navigator)) return;
+  try{
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', ()=>{ wakeLock = null; });
+  }catch(e){}
+}
+function releaseWakeLock(){
+  if(wakeLock){ try{ wakeLock.release(); }catch(e){} wakeLock = null; }
+}
+document.addEventListener('visibilitychange', ()=>{
+  if(running && document.visibilityState === 'visible' && !wakeLock) acquireWakeLock();
+});
+
+/* ============ GLOBAL BANNER ============ */
+function showBanner(node, {level='error', title, message, detail, actions=[]}){
+  node.className = 'global-banner show ' + level;
+  const actionsHtml = actions.length
+    ? `<div class="banner-actions">${actions.map(a=>`<button class="banner-btn ${a.primary?'primary':''}" data-banner-action="${a.id}">${escapeHtml(a.label)}</button>`).join('')}</div>`
+    : '';
+  const detailHtml = detail
+    ? `<details class="banner-detail"><summary>Technical detail</summary>${escapeHtml(detail)}</details>`
+    : '';
+  node.innerHTML = `
+    <div class="global-banner-head">
+      <span>${escapeHtml(title)}</span>
+      <button class="banner-dismiss" data-banner-dismiss="1" aria-label="Dismiss">\u2715</button>
+    </div>
+    <div>${escapeHtml(message)}</div>
+    ${detailHtml}
+    ${actionsHtml}
+  `;
+  node._actionHandlers = {};
+  actions.forEach(a => node._actionHandlers[a.id] = a.onClick);
+}
+function hideBanner(node){ node.classList.remove('show'); node.innerHTML = ''; }
+
+document.addEventListener('click', (e)=>{
+  const dismissBtn = e.target.closest('[data-banner-dismiss]');
+  if(dismissBtn){ hideBanner(dismissBtn.closest('.global-banner')); return; }
+  const actionBtn = e.target.closest('[data-banner-action]');
+  if(actionBtn){
+    const node = actionBtn.closest('.global-banner');
+    const id = actionBtn.dataset.bannerAction;
+    if(node._actionHandlers && node._actionHandlers[id]) node._actionHandlers[id]();
+  }
+});
+
+function showGlobalError(title, message, detail){ showBanner(globalBanner, {level:'error', title, message, detail}); }
+function showGlobalWarning(title, message, detail){ showBanner(globalBanner, {level:'warn', title, message, detail}); }
+
+/* ============ CRASH HANDLING ============ */
+window.addEventListener('error', (e)=>{
+  showGlobalError(
+    'Something went wrong',
+    'An unexpected error occurred. You can keep using the tool, but this action may not have completed — check the chapter list and log below before continuing.',
+    (e.error && e.error.stack) ? e.error.stack : e.message
+  );
+});
+window.addEventListener('unhandledrejection', (e)=>{
+  showGlobalError(
+    'Something went wrong',
+    'An unexpected error occurred in a background operation. You can keep using the tool, but check whether the last action completed correctly.',
+    e.reason && e.reason.stack ? e.reason.stack : String(e.reason)
+  );
+});
+window.addEventListener('beforeunload', (e)=>{
+  if(running){ e.preventDefault(); e.returnValue = ''; }
+});
+
+/* ============ STARTUP DEPENDENCY CHECK ============ */
+const LIB_STATUS = {
+  jszip:   typeof JSZip !== 'undefined',
+  epub:    typeof ePub !== 'undefined',
+  pdf:     typeof pdfjsLib !== 'undefined',
+  mammoth: typeof mammoth !== 'undefined',
+};
+function checkStartupDependencies(){
+  const missingLabels = [];
+  if(!LIB_STATUS.jszip)   missingLabels.push('JSZip — needed for ZIP and EPUB export');
+  if(!LIB_STATUS.epub)    missingLabels.push('epub.js — needed to read .epub files');
+  if(!LIB_STATUS.pdf)     missingLabels.push('PDF.js — needed to read .pdf files');
+  if(!LIB_STATUS.mammoth) missingLabels.push('Mammoth.js — needed to read .docx files');
+  if(missingLabels.length){
+    showGlobalWarning(
+      'Some features may not work',
+      'The following components failed to load from their CDN, usually caused by an ad-blocker, offline connection, or restrictive network: ' + missingLabels.join('; ') + '. Formats that don\u2019t depend on the missing component will still work — reload the page after checking your connection to restore full functionality.'
+    );
+  }
+}
+checkStartupDependencies();
+
+function requireLib(globalCheck, formatLabel){
+  if(!globalCheck){
+    mStatus.textContent = `Error: cannot read ${formatLabel} — a required component failed to load (see warning above). Try reloading the page.`;
+    return false;
+  }
+  return true;
+}
+
+/* ============ 5. INDEXEDDB SESSIONS ============ */
+const IDB_NAME = 'docTranslatorDB';
+const IDB_STORE = 'sessions';
+let idbHandle = null;
+
+function idbOpen(){
+  return new Promise((resolve, reject)=>{
+    if(!('indexedDB' in window)){ reject(new Error('IndexedDB not supported')); return; }
+    let req;
+    try { req = indexedDB.open(IDB_NAME, 1); }
+    catch(err){ reject(err); return; }
+    req.onupgradeneeded = ()=>{ req.result.createObjectStore(IDB_STORE, {keyPath:'key'}); };
+    req.onsuccess = ()=> resolve(req.result);
+    req.onerror = ()=> reject(req.error);
+  });
+}
+async function idbGetHandle(){
+  if(idbHandle) return idbHandle;
+  idbHandle = await idbOpen();
+  return idbHandle;
+}
+async function idbGet(key){
+  try{
+    const db = await idbGetHandle();
+    return await new Promise((resolve, reject)=>{
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(key);
+      req.onsuccess = ()=> resolve(req.result || null);
+      req.onerror = ()=> reject(req.error);
+    });
+  }catch(err){ idbAvailable = false; return null; }
+}
+async function idbPut(value){
+  try{
+    const db = await idbGetHandle();
+    return await new Promise((resolve, reject)=>{
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(value);
+      tx.oncomplete = ()=> resolve(true);
+      tx.onerror = ()=> reject(tx.error);
+    });
+  }catch(err){ idbAvailable = false; return false; }
+}
+async function idbDelete(key){
+  try{
+    const db = await idbGetHandle();
+    return await new Promise((resolve, reject)=>{
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).delete(key);
+      tx.oncomplete = ()=> resolve(true);
+      tx.onerror = ()=> reject(tx.error);
+    });
+  }catch(err){ return false; }
+}
+
+function computeSessionKey(fileName, fileSize, chapterCount){
+  return `${fileName}::${fileSize}::${chapterCount}`;
+}
+
+function buildSessionPayload(){
+  return {
+    key: sessionKey,
+    savedAt: Date.now(),
+    bookTitle: mTitle.textContent,
+    bookLang,
+    exportOrder,
+    chapters: chapters.map(c=>({
+      title: c.title,
+      status: c.status,
+      text: c.text,
+      originalText: c.originalText || '',
+      retries: c.retries,
+      excluded: !!c.excluded
+    }))
+  };
+}
+
+/* Coalesced + debounced save — low-RAM & low-IO, never drops the latest state */
+let saveInFlight = false;
+let savePending = false;
+let savedPillTimer = null;
+let saveDebounce = null;
+
+function saveSessionProgress(){
+  if(!sessionKey || !idbAvailable) return;
+  clearTimeout(saveDebounce);
+  saveDebounce = setTimeout(doSave, 600);
+}
+async function doSave(){
+  if(!sessionKey || !idbAvailable) return;
+  if(saveInFlight){ savePending = true; return; }
+  saveInFlight = true;
+  try{
+    const ok = await idbPut(buildSessionPayload());
+    if(ok){
+      savedPill.classList.add('flash');
+      clearTimeout(savedPillTimer);
+      savedPillTimer = setTimeout(()=>savedPill.classList.remove('flash'), 1400);
+    }
+  } finally {
+    saveInFlight = false;
+    if(savePending){ savePending = false; doSave(); }
+  }
+}
+async function clearSessionProgress(){
+  if(!sessionKey) return;
+  await idbDelete(sessionKey);
+}
+
+async function checkForResumableSession(bookTitle, fileSize, chapterCount){
+  sessionKey = computeSessionKey(bookTitle, fileSize, chapterCount);
+  if(!idbAvailable) return;
+  const saved = await idbGet(sessionKey);
+  if(!saved || !saved.chapters || saved.chapters.length !== chapters.length) return;
+  const doneCount = saved.chapters.filter(c=>c.status==='done' && c.text && c.text.trim()).length;
+  if(doneCount === 0) return;
+  showBanner(resumeBanner, {
+    level: 'info',
+    title: 'Saved progress found',
+    message: `A previous session for this file has ${doneCount} of ${saved.chapters.length} chapters already translated (saved ${new Date(saved.savedAt).toLocaleString()}).`,
+    actions: [
+      { id:'resume', label:'Resume', primary:true, onClick: ()=>applyResumedSession(saved) },
+      { id:'discard', label:'Start Fresh', onClick: ()=>{ clearSessionProgress(); hideBanner(resumeBanner); showToast('Previous session discarded', 'info'); } }
+    ]
+  });
+}
+
+function applyResumedSession(saved){
+  saved.chapters.forEach((sc, i)=>{
+    if(!chapters[i]) return;
+    chapters[i].status = sc.status;
+    chapters[i].text = sc.text;
+    chapters[i].originalText = sc.originalText;
+    chapters[i].retries = sc.retries || 0;
+    chapters[i].excluded = !!sc.excluded;
+    if(sc.title) chapters[i].title = sc.title;
+  });
+  if(Array.isArray(saved.exportOrder) && saved.exportOrder.length === chapters.length){
+    exportOrder = saved.exportOrder.slice();
+  }
+  renderChapterList();
+  requestProgressUpdate();
+  hideBanner(resumeBanner);
+  refreshDownloadSummary();
+  showToast('Progress restored — continue from where you left off', 'ok');
+}
+
+/* ============ 6. FILE UPLOAD & PARSING ============ */
+fileInput.addEventListener('change', function(e){
+  const file = e.target.files[0];
+  if(file) handleFile(file);
+});
+
+['dragenter','dragover'].forEach(ev=>{
+  dropZone.addEventListener(ev, (e)=>{ e.preventDefault(); dropZone.classList.add('dragover'); });
+});
+['dragleave','drop'].forEach(ev=>{
+  dropZone.addEventListener(ev, (e)=>{ e.preventDefault(); dropZone.classList.remove('dragover'); });
+});
+dropZone.addEventListener('drop', (e)=>{
+  const file = e.dataTransfer.files && e.dataTransfer.files[0];
+  if(file){ fileInput.value = ''; handleFile(file); }
+});
+
+function resetForNewFile(file){
+  currentFile = file;
+  // low-RAM: explicitly free the previous book & chapter payloads
+  if(book && book.destroy){ try{ book.destroy(); }catch(e){} }
+  book = null;
+  chapters = [];
+  currentIdx = -1;
+  exportOrder = [];
+  consecutiveVerifyFailures = 0;
+  chapterDurations = [];
+  document.title = BASE_TITLE;
+  fileNameShow.style.display = 'flex';
+  fileNameShow.textContent = file ? ('\u2713 ' + file.name + '  (' + formatBytes(file.size) + ')') : '';
+  mStatus.textContent = 'Extracting\u2026';
+  mTitle.textContent = '—';
+  mChapters.textContent = '—';
+  mWords.textContent = '—';
+  metaBox.style.display = 'block';
+  parseWarnings.classList.remove('show');
+  parseWarnings.innerHTML = '';
+  hideBanner(resumeBanner);
+  hideBanner(globalBanner);
+  chapPanel.style.display = 'none';
+  viewerPanel.style.display = 'none';
+  actionPanel.style.display = 'none';
+  editorPanel.style.display = 'none';
+  downloadPanel.style.display = 'none';
+  langField.style.display = 'none';
+  retryFailedBtn.style.display = 'none';
+  startBtn.disabled = true;
+  startBtn.textContent = 'Start Verified Translation';
+  viewer.innerHTML = '<div class="ph">Click a chapter to preview it, or start the run to watch live</div>';
+  viewerLabel.textContent = '';
+  liveBadge.classList.remove('on');
+  viewer.classList.remove('live');
+  logBox.innerHTML = '';
+  logBox.style.display = 'none';
+  chapList.innerHTML = '';
+  editorList.innerHTML = '';
+  el('chapFilter').value = '';
+  textFilter = '';
+  statusFilter = 'all';
+  document.querySelectorAll('#statusFilters .filter-btn').forEach(b=>b.classList.toggle('active', b.dataset.f==='all'));
+}
+
+function handleFile(file){
+  resetForNewFile(file);
+  const ext = file.name.split('.').pop().toLowerCase();
+  if(ext === 'epub') return parseEpubFile(file);
+  if(ext === 'pdf') return parsePdfFile(file);
+  if(ext === 'docx') return parseDocxFile(file);
+  if(ext === 'txt') return parseTxtFile(file);
+  mStatus.textContent = 'Error: unsupported file type (.' + ext + '). Supported: .epub, .pdf, .docx, .txt';
+  showGlobalWarning('Unsupported file', 'This tool only reads .epub, .pdf, .docx and .txt files. The file you selected has a .' + ext + ' extension.');
+}
+
+function formatBytes(b){
+  if(b < 1024) return b + ' B';
+  if(b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(1) + ' MB';
+}
+function formatNum(n){ return n.toLocaleString('en-US'); }
+function wordCount(s){
+  const t = (s||'').trim();
+  return t ? t.split(/\s+/).length : 0;
+}
+
+function estimateSourceWords(){
+  // best-effort: count words in html chapters (epub items load lazily → skip those)
+  let total = 0, counted = 0;
+  const tmp = document.createElement('div'); // low-RAM: reuse one node
+  chapters.forEach(c=>{
+    if(c.html){
+      tmp.innerHTML = c.html;
+      total += wordCount(tmp.textContent);
+      counted++;
+    }
+  });
+  tmp.innerHTML = '';
+  if(counted === 0) return null;
+  if(counted < chapters.length){
+    total = Math.round(total / counted * chapters.length);
+    return '~' + formatNum(total);
+  }
+  return formatNum(total);
+}
+
+function finishLoadingChapters(bookTitle, lang){
+  mTitle.textContent = bookTitle;
+  bookLang = lang || 'en';
+  mChapters.textContent = chapters.length;
+
+  if(chapters.length === 0){
+    mStatus.textContent = 'Error: no readable content found in this file';
+    startBtn.disabled = true;
+    showGlobalWarning(
+      'No content extracted',
+      'The file loaded without a technical error, but no chapters or readable text could be found. This can happen with a scanned/image-only PDF, an empty document, or a file that\u2019s corrupted despite having the right extension.'
+    );
+    return;
+  }
+
+  const est = estimateSourceWords();
+  mWords.textContent = est || '—';
+
+  mStatus.textContent = 'Ready';
+  exportOrder = chapters.map((c,i)=>i);
+  rangeFrom.max = chapters.length; rangeTo.max = chapters.length;
+  rangeFrom.value = 1; rangeTo.value = chapters.length;
+  renderChapterList();
+  chapPanel.style.display = 'block';
+  viewerPanel.style.display = 'block';
+  actionPanel.style.display = 'block';
+  langField.style.display = 'block';
+  startBtn.disabled = false;
+  requestProgressUpdate();
+  showToast(`Loaded ${chapters.length} chapter${chapters.length>1?'s':''}`, 'ok');
+
+  const fileSize = currentFile ? currentFile.size : 0;
+  checkForResumableSession(bookTitle, fileSize, chapters.length);
+}
+
+/* ---- EPUB ---- */
+function parseEpubFile(file){
+  if(!requireLib(LIB_STATUS.epub, '.epub files')) return;
+  const reader = new FileReader();
+  reader.onerror = ()=>{
+    mStatus.textContent = 'Error: could not read the file from disk (' + (reader.error ? reader.error.message : 'unknown reason') + ')';
+  };
+  reader.onload = async function(event){
+    try{
+      book = ePub(event.target.result);
+      await book.ready;
+      const nav = await book.loaded.navigation.catch(()=>null);
+      const metadata = await book.loaded.metadata.catch(()=>({}));
+      await book.loaded.spine;
+
+      chapters = [];
+      let skippedCount = 0;
+
+      const spineArr = (book.spine && Array.isArray(book.spine.spineItems))
+        ? book.spine.spineItems
+        : null;
+      const spineLen = spineArr ? spineArr.length : (book.spine.length || 0);
+
+      for(let i=0; i<spineLen; i++){
+        try{
+          const item = spineArr ? spineArr[i] : book.spine.get(i);
+          if(!item){ skippedCount++; continue; }
+          let chapTitle = 'Chapter ' + (i+1);
+          if(nav && nav.toc){
+            const match = findNavMatch(nav.toc, item.href);
+            if(match) chapTitle = match;
+          }
+          chapters.push({
+            index: i, title: chapTitle, item: item, html: null,
+            status: 'pending', text: '', originalText: '', retries: 0, excluded: false
+          });
+        }catch(chapErr){ skippedCount++; }
+      }
+
+      if(skippedCount > 0){
+        showParseWarning(`${skippedCount} chapter${skippedCount>1?'s':''} could not be read and ${skippedCount>1?'were':'was'} skipped. The rest of the book loaded normally.`);
+      }
+      finishLoadingChapters(metadata.title || file.name.replace(/\.epub$/i,''), metadata.language);
+    }catch(err){
+      const friendly = /zip|central directory|corrupt/i.test(err.message||'')
+        ? 'This doesn\u2019t look like a valid EPUB file — it may be corrupted or not actually an EPUB despite the extension.'
+        : 'Could not open this EPUB file.';
+      mStatus.textContent = 'Error: ' + friendly;
+      showGlobalError('Could not read EPUB', friendly, (err.message||'') + (err.stack ? '\n' + err.stack : ''));
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function findNavMatch(tocArr, href){
+  if(!href) return null;
+  for(const entry of tocArr){
+    if(entry.href && entry.href.split('#')[0] === href.split('#')[0]){
+      return entry.label ? entry.label.trim() : null;
+    }
+    if(entry.subitems && entry.subitems.length){
+      const r = findNavMatch(entry.subitems, href);
+      if(r) return r;
+    }
+  }
+  return null;
+}
+
+function showParseWarning(msg){
+  parseWarnings.classList.add('show');
+  parseWarnings.innerHTML = `<div class="global-banner-head"><span>Heads up</span></div><div>${escapeHtml(msg)}</div>`;
+}
+
+/* ---- PDF ---- */
+function parsePdfFile(file){
+  if(!requireLib(LIB_STATUS.pdf, '.pdf files')) return;
+  const reader = new FileReader();
+  reader.onerror = ()=>{
+    mStatus.textContent = 'Error: could not read the file from disk (' + (reader.error ? reader.error.message : 'unknown reason') + ')';
+  };
+  reader.onload = async function(event){
+    let pdf = null;
+    try{
+      const pdfVersion = pdfjsLib.version || '3.11.174';
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfVersion}/pdf.worker.min.js`;
+
+      try{
+        pdf = await pdfjsLib.getDocument({data: event.target.result}).promise;
+      }catch(loadErr){
+        if(loadErr && loadErr.name === 'PasswordException'){
+          mStatus.textContent = 'Error: this PDF is password-protected';
+          showGlobalError('Password-protected PDF',
+            'This tool reads PDFs directly in the browser and has no way to prompt for a password. Remove the password (many PDF readers offer "print to PDF" or "export without password") and upload again.');
+          return;
+        }
+        throw loadErr;
+      }
+
+      chapters = [];
+      let emptyPageCount = 0;
+      let failedPageCount = 0;
+
+      for(let p=1; p<=pdf.numPages; p++){
+        try{
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          const rawLines = groupPdfTextIntoLines(content.items);
+          const paragraphs = guessParagraphs(rawLines);
+          const pageText = paragraphs.join(' ');
+          const html = paragraphs.map(par=>`<p>${escapeHtml(par)}</p>`).join('\n');
+          if(pageText.trim().length < 3) emptyPageCount++;
+          chapters.push({
+            index: p-1, title: 'Page ' + p, item: null, html: html || '<p></p>',
+            status: 'pending', text: '', originalText: '', retries: 0, excluded: false
+          });
+          // low-RAM: free page resources as we go
+          if(page.cleanup) try{ page.cleanup(); }catch(e){}
+        }catch(pageErr){ failedPageCount++; }
+        if(p % 25 === 0) mStatus.textContent = `Extracting\u2026 page ${p}/${pdf.numPages}`;
+      }
+
+      if(pdf.numPages > 0 && emptyPageCount / pdf.numPages > 0.6){
+        showParseWarning(`${emptyPageCount} of ${pdf.numPages} pages had little or no extractable text. This usually means the PDF is scanned images rather than real text — this tool can\u2019t OCR it, so those pages will translate as empty.`);
+      }
+      if(failedPageCount > 0){
+        showParseWarning(`${failedPageCount} page${failedPageCount>1?'s':''} could not be read and ${failedPageCount>1?'were':'was'} skipped.`);
+      }
+      finishLoadingChapters(file.name.replace(/\.pdf$/i,''), 'en');
+    }catch(err){
+      mStatus.textContent = 'Error: could not read this PDF';
+      showGlobalError('Could not read PDF', 'This file could not be parsed as a PDF — it may be corrupted or not a valid PDF despite the extension.', (err.message||'') + (err.stack ? '\n' + err.stack : ''));
+    }finally{
+      // low-RAM: destroy the pdf.js worker & document once text is extracted
+      if(pdf && pdf.destroy){ try{ pdf.destroy(); }catch(e){} }
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function groupPdfTextIntoLines(items){
+  const lines = [];
+  let currentY = null;
+  let currentLine = [];
+  items.forEach(item=>{
+    if(!item.transform) return;
+    const y = Math.round(item.transform[5]);
+    if(currentY === null || Math.abs(y - currentY) > 2){
+      if(currentLine.length) lines.push(currentLine.join(''));
+      currentLine = [item.str];
+      currentY = y;
+    } else {
+      currentLine.push(item.str);
+    }
+  });
+  if(currentLine.length) lines.push(currentLine.join(''));
+  return lines.filter(l=>l.trim().length>0);
+}
+
+function guessParagraphs(lines){
+  const paragraphs = [];
+  let buf = '';
+  lines.forEach(line=>{
+    const trimmed = line.trim();
+    const endsSentence = /[.!?"')\u0964]$/.test(buf.trim());
+    const looksLikeNewPara = buf && endsSentence && /^[A-Z"'(]/.test(trimmed) && buf.trim().length < 90;
+    if(looksLikeNewPara){
+      paragraphs.push(buf.trim());
+      buf = trimmed;
+    } else {
+      buf = buf ? buf + ' ' + trimmed : trimmed;
+    }
+  });
+  if(buf.trim()) paragraphs.push(buf.trim());
+  return paragraphs;
+}
+
+/* ---- DOCX ---- */
+function parseDocxFile(file){
+  if(!requireLib(LIB_STATUS.mammoth, '.docx files')) return;
+  const reader = new FileReader();
+  reader.onerror = ()=>{
+    mStatus.textContent = 'Error: could not read the file from disk (' + (reader.error ? reader.error.message : 'unknown reason') + ')';
+  };
+  reader.onload = async function(event){
+    try{
+      const result = await mammoth.convertToHtml({arrayBuffer: event.target.result});
+      const container = document.createElement('div');
+      container.innerHTML = result.value;
+
+      const sections = splitHtmlOnHeadings(container);
+      container.innerHTML = ''; // low-RAM: release detached DOM
+      chapters = sections.map((sec, i)=>({
+        index: i, title: sec.title || ('Section ' + (i+1)), item: null, html: sec.html,
+        status: 'pending', text: '', originalText: '', retries: 0, excluded: false
+      }));
+
+      if(result.messages && result.messages.length){
+        const warningMsgs = result.messages.filter(m=>m.type==='warning');
+        if(warningMsgs.length){
+          const preview = warningMsgs.slice(0,3).map(m=>m.message).join('; ');
+          const more = warningMsgs.length > 3 ? ` (+${warningMsgs.length-3} more)` : '';
+          showParseWarning(`Some formatting couldn\u2019t be fully preserved during conversion: ${preview}${more}. This affects layout only, not the text content.`);
+        }
+      }
+      finishLoadingChapters(file.name.replace(/\.docx$/i,''), 'en');
+    }catch(err){
+      const friendly = /central directory|zip|not a valid/i.test(err.message||'')
+        ? 'This doesn\u2019t look like a valid .docx file — if this was saved from an older Word (.doc) format, re-save it as .docx first.'
+        : 'Could not convert this document.';
+      mStatus.textContent = 'Error: ' + friendly;
+      showGlobalError('Could not read DOCX', friendly, (err.message||'') + (err.stack ? '\n' + err.stack : ''));
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function splitHtmlOnHeadings(container){
+  const nodes = Array.from(container.childNodes);
+  const headingTags = new Set(['H1','H2']);
+  const hasHeadings = nodes.some(n=>n.nodeType===1 && headingTags.has(n.tagName));
+  if(!hasHeadings){
+    return [{ title: null, html: container.innerHTML }];
+  }
+  const sections = [];
+  let currentTitle = null;
+  let currentNodes = [];
+  function flush(){
+    if(currentNodes.length){
+      sections.push({
+        title: currentTitle,
+        html: currentNodes.map(n=>n.outerHTML || escapeHtml(n.textContent)).join('\n')
+      });
+    }
+    currentNodes = [];
+  }
+  nodes.forEach(n=>{
+    if(n.nodeType===1 && headingTags.has(n.tagName)){
+      flush();
+      currentTitle = n.textContent.trim();
+      currentNodes = [n];
+    } else {
+      currentNodes.push(n);
+    }
+  });
+  flush();
+  return sections.filter(s=>s.html && s.html.trim().length>0);
+}
+
+/* ---- TXT ---- */
+function parseTxtFile(file){
+  const reader = new FileReader();
+  reader.onerror = ()=>{
+    mStatus.textContent = 'Error: could not read the file from disk (' + (reader.error ? reader.error.message : 'unknown reason') + ')';
+  };
+  reader.onload = function(event){
+    try{
+      const text = event.target.result;
+      if(!text || !text.trim()){
+        chapters = [];
+        finishLoadingChapters(file.name.replace(/\.txt$/i,''), 'en');
+        return;
+      }
+      let paragraphs = text.split(/\n{2,}/).map(p=>p.trim()).filter(p=>p.length>0);
+
+      const MAX_SINGLE_PARA = 4000;
+      paragraphs = paragraphs.flatMap(p=>{
+        if(p.length <= MAX_SINGLE_PARA) return [p];
+        const sentences = p.match(/[^.!?\u0964]+[.!?\u0964]+(\s|$)/g);
+        const units = sentences || (p.match(/\S+\s*/g) || [p]);
+        const rebuilt = [];
+        let buf = '';
+        units.forEach(u=>{
+          if(buf.length + u.length > MAX_SINGLE_PARA && buf){ rebuilt.push(buf.trim()); buf = ''; }
+          buf += u;
+        });
+        if(buf.trim()) rebuilt.push(buf.trim());
+        return rebuilt.length ? rebuilt : [p];
+      });
+
+      const CHUNK_CHARS = 3000;
+      const chunks = [];
+      let buf = [];
+      let bufLen = 0;
+      paragraphs.forEach(p=>{
+        buf.push(p);
+        bufLen += p.length;
+        if(bufLen >= CHUNK_CHARS){ chunks.push(buf); buf = []; bufLen = 0; }
+      });
+      if(buf.length) chunks.push(buf);
+
+      chapters = chunks.map((chunkParas, i)=>({
+        index: i, title: 'Part ' + (i+1), item: null,
+        html: chunkParas.map(p=>`<p>${escapeHtml(p)}</p>`).join('\n'),
+        status: 'pending', text: '', originalText: '', retries: 0, excluded: false
+      }));
+      finishLoadingChapters(file.name.replace(/\.txt$/i,''), 'en');
+    }catch(err){
+      mStatus.textContent = 'Error: could not read this text file';
+      showGlobalError('Could not read TXT', 'This file could not be processed as plain text.', (err.message||'') + (err.stack ? '\n' + err.stack : ''));
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* __JS_PART3__ */
+</script>
+</body>
+</html>
